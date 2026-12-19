@@ -13,7 +13,7 @@ See what others have built at **[hamsite.dev/sites](https://hamsite.dev/sites)**
 
 1. Go to **[hamsite.dev](https://hamsite.dev)** and fill in the form: the name you want, one line about the project, your GitHub username and your callsign.
 2. GitHub opens with your site's file ready. Click **Commit changes** (or **Propose changes**), then **Create pull request**.
-3. Our bot comments on your pull request with a **Confirm** link. Open it, sign in with GitHub, and enter the 6-digit code we email to the address on your QRZ.com page.
+3. Our bot comments on your pull request with a **Confirm** link. Open it, sign in with GitHub, press **Email me the code**, and enter the 6-digit code we send to the address on your QRZ.com page.
 
 That's it. Your site goes live by itself a minute or so later, with a simple placeholder page until you add your own.
 
@@ -131,6 +131,8 @@ jobs:
 We comment on your pull request and say exactly what to fix. Fix it in the same pull request and the checks run again by themselves (or comment `/recheck`).
 
 - **No code arrived?** Check your spam folder. On the code page you can ask for another after two minutes.
+- **Brand-new GitHub account?** A person on the hamsite team takes a quick look first, then the Confirm link carries on. Nothing for you to do.
+- **"Too many updates" or "too many new sites"?** To keep things fair there's a limit on updates to one site per hour and per day, and on new sites per day. The comment says when to comment `/recheck`. Bundle changes into fewer pull requests (the [automation](#automate-it) can run on a schedule rather than on every commit).
 - **No email address on QRZ.com?** Add one there, then comment `/recheck`. If you can't, ask in the pull request.
 - **Name taken?** Pick another and rename your folder. Only a site's owner can change it. Taken names are listed at [hamsite.dev/sites](https://hamsite.dev/sites).
 - **Forms, password fields or redirects** on your site mean a person has a quick look before it goes live.

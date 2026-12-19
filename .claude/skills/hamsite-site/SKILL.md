@@ -80,7 +80,10 @@ Rules (the PR check fails if any are broken):
 - File and folder names: letters, digits, `.`, `_` and `-`, up to 128 characters, not starting
   with `.` or `-`. No symlinks or submodules.
 - Usually at most 5 MB a file, 25 MB and 1,000 files a site, 10 sites per GitHub user, and a
-  10 to 200 character description. The current values are in the `limits` of
+  10 to 200 character description. Also at most 3 new sites a day per user, and 6 updates an hour
+  (30 a day) to one site: past that, the PR waits and the bot says when to comment `/recheck`.
+  Brand-new GitHub accounts (under a week old) wait for a maintainer to look before any code is
+  sent. The current values are in the `limits` of
   `https://hamsite.dev/_hamsite/sites.json`; the team can raise them for a user or site on request
   (ask in the PR).
 - Use relative links (`about.html`, `img/rig.jpg`). The site is served at the root of its own
