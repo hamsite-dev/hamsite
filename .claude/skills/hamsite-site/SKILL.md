@@ -153,6 +153,12 @@ table of checks:
 | belongs to someone else | That name is taken. Only its owner can change it. Pick another name in a new folder. |
 | This pull request needs updating | `git fetch origin && git rebase origin/main && git push -f`. |
 
+## Automating updates
+
+If the user wants their site updated from their own build or CI, point them at the
+"Automate it" section of README.md: a fork, then rsync the build into `sites/<name>/` (keeping
+`hamsite.json`) and `gh pr create`. Updates to their own site merge by themselves.
+
 ## Removing a site
 
 Delete the folder (`git rm -r sites/<name>`), commit, and open a PR the same way. Only the owner
