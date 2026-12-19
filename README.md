@@ -131,6 +131,7 @@ jobs:
 We comment on your pull request and say exactly what to fix. Fix it in the same pull request and the checks run again by themselves (or comment `/recheck`).
 
 - **No code arrived?** Check your spam folder. On the code page you can ask for another after two minutes.
+- **Got a code email you didn't ask for?** Delete it: nothing happens without the code. To stop that GitHub account using your callsign, use the **Block them** link in the email.
 - **Brand-new GitHub account?** A person on the hamsite team takes a quick look first, then the Confirm link carries on. Nothing for you to do.
 - **"Too many updates" or "too many new sites"?** To keep things fair there's a limit on updates to one site per hour and per day, and on new sites per day. The comment says when to comment `/recheck`. Bundle changes into fewer pull requests (the [automation](#automate-it) can run on a schedule rather than on every commit).
 - **No email address on QRZ.com?** Add one there, then comment `/recheck`. If you can't, ask in the pull request.
