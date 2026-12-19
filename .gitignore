@@ -1,0 +1,9 @@
+# API keys and passwords: never committed
+secrets/
+.env*
+.dev.vars*
+
+# generated
+build/
+node_modules/
+.wrangler/

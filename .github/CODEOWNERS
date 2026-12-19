@@ -1,0 +1,8 @@
+# The hamsite team owns everything except the site folders. With "require
+# review from code owners" on main, GitHub itself refuses to merge any change
+# outside sites/ that the team hasn't approved: a second lock behind the site
+# check, which closes such PRs from outside the team.
+*         @hamsite-dev/hamsite
+
+# Site folders have no code owner: site PRs are checked and merged by the bot.
+/sites/*/

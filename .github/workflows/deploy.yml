@@ -1,0 +1,44 @@
+# Publishes hamsite.dev when a site is merged. How it's built and deployed is
+# in the hamsite team's private repo, fetched with a read-only key.
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: sites
+          persist-credentials: false
+          fetch-depth: 0 # full history: the index shows when each site was added and updated
+
+      - uses: actions/checkout@v4
+        with:
+          repository: hamsite-dev/hamsite-infra
+          ssh-key: ${{ secrets.INFRA_DEPLOY_KEY }}
+          path: infra
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build and deploy
+        run: node infra/scripts/deploy.mjs
+        env:
+          HAMSITE_REPO: ${{ github.workspace }}/sites
+          HAMSITE_DEPLOY: ${{ secrets.HAMSITE_DEPLOY }}

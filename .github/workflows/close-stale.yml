@@ -1,0 +1,33 @@
+# Closes pull requests whose checks have failed ("needs changes" label) and
+# that nobody has touched for 14 days. The author can reopen at any time.
+
+name: Close stale PRs
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  pull-requests: write
+  issues: write
+
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/stale@v9
+        with:
+          only-pr-labels: needs changes
+          days-before-pr-stale: 7
+          days-before-pr-close: 7
+          days-before-issue-stale: -1
+          days-before-issue-close: -1
+          stale-pr-label: stale
+          stale-pr-message: >-
+            This pull request still has problems to fix (see the check comment above) and
+            hasn't changed for a week. It will be closed in 7 days if nothing happens.
+            Push a fix or comment if you need help.
+          close-pr-message: >-
+            Closing this as nothing has changed for two weeks. No problem: fix the issues
+            in your branch and reopen it, or start a new pull request, whenever you like. 73!

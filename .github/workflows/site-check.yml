@@ -1,0 +1,71 @@
+# Checks every pull request: files, ownership and callsign. The check itself
+# lives in the hamsite team's private repo, hamsite-dev/hamsite-infra, fetched
+# with a read-only deploy key.
+#
+# This runs as pull_request_target so it works for PRs from forks without a
+# maintainer having to approve the run, and can comment, set statuses and merge.
+# That event has access to secrets, so nothing from the PR is ever run: the
+# scripts come from hamsite-infra, and the PR's files are only read.
+
+name: Site check
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write       # to merge a PR once everything has passed
+  pull-requests: write  # to comment and label
+  issues: write
+  statuses: write       # to set the required hamsite/site-check status
+  actions: write        # to start the deploy after merging
+
+jobs:
+  check:
+    # A new commit, a maintainer adding the verified-manually label, or a
+    # "/recheck" comment on a PR.
+    if: >-
+      (github.event_name == 'pull_request_target' &&
+        (github.event.action != 'labeled' || github.event.label.name == 'verified-manually')) ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+        startsWith(github.event.comment.body, '/recheck'))
+    concurrency:
+      group: site-check-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the checks (hamsite-infra)
+        uses: actions/checkout@v4
+        with:
+          repository: hamsite-dev/hamsite-infra
+          ssh-key: ${{ secrets.INFRA_DEPLOY_KEY }}
+          path: trusted
+          persist-credentials: false
+
+      - name: Fetch the pull request's files (read, never run)
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          git init -q pr
+          if git -C pr fetch -q --depth=2 "https://github.com/${GITHUB_REPOSITORY}.git" "refs/pull/${PR_NUMBER}/merge"; then
+            git -C pr -c advice.detachedHead=false checkout -q FETCH_HEAD
+          else
+            echo "No merge commit: the PR probably conflicts with main."
+            rm -rf pr
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the site
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HAMSITE_API_KEY: ${{ secrets.HAMSITE_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          TRUSTED_DIR: ${{ github.workspace }}/trusted
+          PR_DIR: ${{ github.workspace }}/pr
+        run: node trusted/scripts/pr-check.mjs
