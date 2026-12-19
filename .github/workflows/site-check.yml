@@ -24,11 +24,11 @@ permissions:
 
 jobs:
   check:
-    # A new commit, a maintainer adding the verified-manually label, or a
-    # "/recheck" comment on a PR.
+    # A new commit, a maintainer adding the verified-manually or account-ok
+    # label, or a "/recheck" comment on a PR.
     if: >-
       (github.event_name == 'pull_request_target' &&
-        (github.event.action != 'labeled' || github.event.label.name == 'verified-manually')) ||
+        (github.event.action != 'labeled' || github.event.label.name == 'verified-manually' || github.event.label.name == 'account-ok')) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
         startsWith(github.event.comment.body, '/recheck'))
     concurrency:
