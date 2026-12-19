@@ -1,0 +1,85 @@
+# Publish your site to hamsite.dev from your own repository.
+#
+# 1. Copy this file to .github/workflows/hamsite.yml in your project.
+# 2. Set SITE and BUILD below, and uncomment a build step if your site needs one.
+# 3. Add a HAMSITE_TOKEN secret to your project.
+# Full instructions: https://hamsite.dev/help#publish-from-your-own-repository
+
+name: Publish to hamsite.dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:          # adds a "Run workflow" button in the Actions tab
+  # Push often? Publish once a day instead: delete the two "push" lines above
+  # and uncomment these two.
+  # schedule:
+  #   - cron: '0 6 * * *'     # 06:00 UTC every day
+
+concurrency:
+  group: hamsite              # one run at a time
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.HAMSITE_TOKEN }}
+      SITE: my-project        # your site's name, as in my-project.hamsite.dev
+      BUILD: .                # the folder to publish: . (the whole repository), docs, _site, dist...
+    steps:
+      - uses: actions/checkout@v5
+
+      # Does your site need building? Uncomment ONE of these and set BUILD to match.
+      #
+      # Jekyll, built the way GitHub Pages builds it (BUILD: _site):
+      # - uses: actions/jekyll-build-pages@v1
+      #
+      # npm: Vite, Astro, Eleventy and so on (BUILD: the folder it writes, often dist):
+      # - uses: actions/setup-node@v5
+      #   with:
+      #     node-version: 22
+      # - run: npm ci && npm run build
+
+      - name: Open a pull request on hamsite.dev
+        run: |
+          SRC="$PWD/$BUILD"
+          test -d "$SRC" || { echo "::error::BUILD folder '$BUILD' doesn't exist. Check BUILD, and the build step."; exit 1; }
+
+          gh auth setup-git
+          ME=$(gh api user --jq .login)
+          git config --global user.name "$ME"
+          git config --global user.email "$(gh api user --jq .id)+$ME@users.noreply.github.com"
+
+          # Your fork of hamsite (made the first time; its name may differ from "hamsite").
+          FORK=$(gh api -X POST repos/hamsite-dev/hamsite/forks -F default_branch_only=true --jq .full_name)
+
+          git clone -q https://github.com/hamsite-dev/hamsite.git "$RUNNER_TEMP/hamsite"
+          cd "$RUNNER_TEMP/hamsite"
+          test -f "sites/$SITE/hamsite.json" || { echo "::error::$SITE.hamsite.dev doesn't exist yet. Create it first at https://hamsite.dev"; exit 1; }
+          git switch -q -c "update-$SITE"
+
+          # Copy the site in. hamsite.json stays as it is. Left out: names starting
+          # with ".", .yml/.yaml files, node_modules, and files with no extension
+          # (LICENSE, CNAME...). Files you've deleted are deleted here too.
+          rsync -a --delete --exclude hamsite.json --exclude '.*' --exclude '*.yml' --exclude '*.yaml' --exclude node_modules "$SRC"/ "sites/$SITE"/
+          find "sites/$SITE" -type f ! -name '*.*' -delete
+
+          git add -A "sites/$SITE"
+          git diff --cached --quiet && { echo "Nothing changed on $SITE.hamsite.dev."; exit 0; }
+          git commit -q -m "$SITE: update from $GITHUB_REPOSITORY"
+
+          # A new fork takes a few seconds to be ready.
+          for try in 1 2 3 4 5; do
+            git push -q --force "https://github.com/$FORK.git" "update-$SITE" && break
+            [ "$try" = 5 ] && exit 1
+            sleep 10
+          done
+
+          OPEN=$(gh pr list --repo hamsite-dev/hamsite --author "$ME" --head "update-$SITE" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$OPEN" ]; then
+            echo "Pull request #$OPEN was already open: it now has these changes."
+          else
+            gh pr create --repo hamsite-dev/hamsite --head "${FORK%%/*}:update-$SITE" \
+              --title "$SITE: update" --body "Automated update from https://github.com/$GITHUB_REPOSITORY"
+          fi

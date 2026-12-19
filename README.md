@@ -50,20 +50,46 @@ Changes to your own site go live by themselves once the checks pass. You don't n
 | Size | 5 MB a file, 25 MB and 1,000 files a site |
 | Sites | Up to 10 each. Every new site is confirmed, even if you've done it before. |
 
-## Automate it
+## Publish from your own repository
 
-Once your site exists, updates can come straight from your own build: a pull request that only changes your own folder merges by itself, with nothing to confirm. (Creating a site still needs you once: the Confirm link and the emailed code.)
+Keep your site in your own repository, for example a GitHub Pages site, and have it published here every time you push. Each run opens a pull request that only changes your folder, and that merges by itself.
 
-You need [git](https://git-scm.com), the [GitHub CLI](https://cli.github.com) (`gh auth login` once) and `rsync`.
+Before you start:
+- **Your site must already exist** on hamsite.dev. [Create it](#get-your-site) first: that needs the Confirm link and emailed code once. Updates after that need nothing from you.
+- **Publish with the GitHub account that owns the site**, the one that created it.
 
-**One time:** fork and clone this repository. `gh` names your fork `origin` and this repository `upstream`.
+### With GitHub Actions
+
+1. **Create a token.** Go to [github.com/settings/tokens/new](https://github.com/settings/tokens/new) and create a classic token with only the `public_repo` scope. A fine-grained token can't open pull requests on another account's repository. A classic token can push to all your public repositories, so give it an expiry date and keep it only as the secret below.
+2. **Add it to your project.** In your repository: **Settings → Secrets and variables → Actions → New repository secret**, named `HAMSITE_TOKEN`.
+3. **Add the workflow.** Copy [`examples/hamsite.yml`](examples/hamsite.yml) to `.github/workflows/hamsite.yml` in your project. Set `SITE` to your site's name, and `BUILD` and the build step from the table below.
+4. **Push.** The workflow opens a pull request here, the bot checks and merges it, and you get an email listing the changed files. You can also run it from your repository's **Actions** tab (**Run workflow**).
+
+| Your site | `BUILD` | Build step |
+|---|---|---|
+| Plain files (HTML, CSS, images) at the top of the repository | `.` | None |
+| Plain files in a folder, such as `docs/` | `docs` | None |
+| Jekyll, the GitHub Pages default | `_site` | Uncomment `jekyll-build-pages` |
+| npm: Vite, Astro, Eleventy and so on | The folder it writes, often `dist` | Uncomment the npm lines |
+
+**What gets published:** everything in `BUILD`, apart from names starting with `.`, `.yml` and `.yaml` files, `node_modules`, and files with no extension (`LICENSE`, `CNAME`). Your `hamsite.json` stays as it is. Files you delete are deleted here too. Any other file the [rules](#add-your-own-pages) don't allow makes the check fail, and its comment lists them: keep them out of `BUILD`, or add an `--exclude` for them to the `rsync` line in the workflow.
+
+**Push a lot?** A site takes up to 6 updates an hour and 30 a day, and each run that changes something is one update. To publish once a day instead, swap the `push` lines in the workflow for the `schedule` lines. Over the limit, the pull request waits. It goes through on your next run after the time in its comment, or when you comment `/recheck`.
+
+**Links:** your site is at the top of `name.hamsite.dev`. A GitHub Pages project site lives at `you.github.io/repo/`, so links starting with `/repo/` won't work here. Use relative links (`css/site.css`, `about.html`).
+
+### From your computer
+
+You need [git](https://git-scm.com), the [GitHub CLI](https://cli.github.com) (`gh auth login` once, as the site's owner) and `rsync`.
+
+**Once:** fork and clone this repository. `gh` names your fork `origin` and this repository `upstream`.
 
 ```sh
 gh repo fork hamsite-dev/hamsite --clone
 cd hamsite
 ```
 
-**Each update:** copy your built site into your folder and open a pull request. Set `SITE` to your site's name and `BUILD` to the folder your build writes to.
+**Each update:** set `SITE` to your site's name and `BUILD` to the folder your site is in, then run:
 
 ```sh
 SITE=my-project
@@ -71,8 +97,8 @@ BUILD=../my-project/dist
 
 git fetch upstream
 git switch -C "update-$SITE" upstream/main
-rsync -a --delete --exclude hamsite.json "$BUILD"/ "sites/$SITE"/
-git add "sites/$SITE"
+rsync -a --delete --exclude hamsite.json --exclude '.*' "$BUILD"/ "sites/$SITE"/
+git add -A "sites/$SITE"
 git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
 git commit -m "$SITE: update"
 git push --force -u origin "update-$SITE"
@@ -81,50 +107,11 @@ gh pr create --repo hamsite-dev/hamsite --head "$(gh api user --jq .login):updat
   || echo "A pull request for this branch is already open: it now has these changes."
 ```
 
-`--delete` removes files you've removed from your build; `hamsite.json` is always kept. Only the allowed file types above are accepted, so leave anything else out of your build folder.
+## Let Claude do it
 
-<details>
-<summary>From GitHub Actions, on every push to your project</summary>
+This repository comes with a skill for [Claude Code](https://code.claude.com), [`.claude/skills/hamsite-site`](.claude/skills/hamsite-site/SKILL.md), that knows all of the above. Clone the repository, run `claude` in it, and ask: "make me a hamsite for my antenna project", "add these photos to my site", "why did my check fail?" or "publish my site from my own repository". It picks a free name, writes and checks your files against the rules, and opens the pull request. Confirming your callsign with the emailed code is still up to you.
 
-Create a classic token at [github.com/settings/tokens](https://github.com/settings/tokens) with only the `public_repo` scope, and add it to your project's repository as an Actions secret called `HAMSITE_TOKEN`. The token's account must be your site's `owner`. Then add `.github/workflows/hamsite.yml` to your project:
-
-```yaml
-name: Publish to hamsite.dev
-on:
-  push:
-    branches: [main]
-
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ secrets.HAMSITE_TOKEN }}
-      SITE: my-project   # your site's name
-      BUILD: dist        # the folder your build writes to
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci && npm run build   # your own build steps
-
-      - name: Open a pull request on hamsite.dev
-        run: |
-          gh auth setup-git
-          ME=$(gh api user --jq .login)
-          git config --global user.name "$ME"
-          git config --global user.email "$(gh api user --jq .id)+$ME@users.noreply.github.com"
-          gh repo fork hamsite-dev/hamsite --clone --default-branch-only
-          cd hamsite
-          git fetch upstream
-          git switch -C "update-$SITE" upstream/main
-          rsync -a --delete --exclude hamsite.json "../$BUILD"/ "sites/$SITE"/
-          git add "sites/$SITE"
-          git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
-          git commit -m "$SITE: update"
-          git push --force origin "update-$SITE"
-          gh pr create --repo hamsite-dev/hamsite --head "$ME:update-$SITE" \
-            --title "$SITE: update" --body "Automated update from ${{ github.repository }}." \
-            || echo "Pull request already open: it now has these changes."
-```
-</details>
+Using another AI assistant? The skill is plain Markdown: point it at that file.
 
 ## If something isn't right
 
@@ -133,7 +120,7 @@ We comment on your pull request and say exactly what to fix. Fix it in the same 
 - **No code arrived?** Check your spam folder. On the code page you can ask for another after two minutes.
 - **Got a code email you didn't ask for?** Delete it: nothing happens without the code. To stop that GitHub account using your callsign, use the **Block them** link in the email.
 - **Brand-new GitHub account?** A person on the hamsite team takes a quick look first, then the Confirm link carries on. Nothing for you to do.
-- **"Too many updates" or "too many new sites"?** To keep things fair there's a limit on updates to one site per hour and per day, and on new sites per day. The comment says when to comment `/recheck`. Bundle changes into fewer pull requests (the [automation](#automate-it) can run on a schedule rather than on every commit).
+- **"Too many updates" or "too many new sites"?** To keep things fair there's a limit on updates to one site per hour and per day, and on new sites per day. The comment says when to comment `/recheck`. Bundle changes into fewer pull requests ([publishing from your own repository](#publish-from-your-own-repository) can run once a day rather than on every push).
 - **No email address on QRZ.com?** Add one there, then comment `/recheck`. If you can't, ask in the pull request.
 - **Name taken?** Pick another and rename your folder. Only a site's owner can change it. Taken names are listed at [hamsite.dev/sites](https://hamsite.dev/sites).
 - **Forms, password fields or redirects** on your site mean a person has a quick look before it goes live.

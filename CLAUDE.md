@@ -16,6 +16,6 @@ The essentials, in case you go no further:
 - Check the rules in the skill before opening the PR; the PR check reports anything wrong.
 - After the PR is opened, the user opens the Confirm link the bot comments, signs in with GitHub, and enters the code emailed to the address on their QRZ.com page.
 
-This public repository holds only the sites and user docs (README, TERMS, `template/`, the
+This public repository holds only the sites and user docs (README, TERMS, `template/`, `examples/`, the
 skill). How hamsite.dev runs lives in a private repository maintained by the hamsite team.
 `.github/` here is maintainer-only.

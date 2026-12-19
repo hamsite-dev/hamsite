@@ -158,9 +158,23 @@ table of checks:
 
 ## Automating updates
 
-If the user wants their site updated from their own build or CI, point them at the
-"Automate it" section of README.md: a fork, then rsync the build into `sites/<name>/` (keeping
-`hamsite.json`) and `gh pr create`. Updates to their own site merge by themselves.
+If the user wants their site published from their own repository (a GitHub Pages site, a build,
+CI), use the "Publish from your own repository" section of README.md
+(https://hamsite.dev/help#publish-from-your-own-repository). In short:
+
+- The site must already exist (created and confirmed once), and the PRs must come from the GitHub
+  account that owns it: it's checked by account id. Then each update PR merges by itself.
+- GitHub Actions: copy `examples/hamsite.yml` to `.github/workflows/hamsite.yml` in their
+  project, set `SITE` and `BUILD` (`.` for plain files at the top, `docs`, `_site` for Jekyll with
+  the `jekyll-build-pages` step, or the npm build's output folder), and add a classic token with
+  only `public_repo` as the secret `HAMSITE_TOKEN`. Fine-grained tokens can't open PRs on
+  another account's repo.
+- The workflow skips dotfiles, `.yml`/`.yaml`, `node_modules` and files without an extension;
+  anything else the rules refuse fails the check: exclude it from `BUILD`.
+- Update limits (6 an hour, 30 a day per site): if they push often, switch the workflow to its
+  daily `schedule`.
+- Project Pages sites linking to `/repo/...` need relative links: the site is at the root here.
+- From their own computer: the shell snippet in the same README section.
 
 ## Removing a site
 
