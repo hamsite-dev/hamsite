@@ -62,7 +62,7 @@ Before you start:
 
 1. **Create a token.** Go to [github.com/settings/tokens/new](https://github.com/settings/tokens/new) and create a classic token with only the `public_repo` scope. A fine-grained token can't open pull requests on another account's repository. A classic token can push to all your public repositories, so give it an expiry date and keep it only as the secret below.
 2. **Add it to your project.** In your repository: **Settings → Secrets and variables → Actions → New repository secret**, named `HAMSITE_TOKEN`.
-3. **Add the workflow.** Copy [`examples/hamsite.yml`](examples/hamsite.yml) to `.github/workflows/hamsite.yml` in your project. Set `SITE` to your site's name, and `BUILD` and the build step from the table below.
+3. **Add the workflow.** Copy [`examples/hamsite.yml`](examples/hamsite.yml) to `.github/workflows/hamsite.yml` in your project. Set `SITE` to your site's name, and `BUILD` and the build step from the table below. If your branch isn't called `main`, change it at the top.
 4. **Push.** The workflow opens a pull request here, the bot checks and merges it, and you get an email listing the changed files. You can also run it from your repository's **Actions** tab (**Run workflow**).
 
 | Your site | `BUILD` | Build step |
@@ -122,6 +122,8 @@ We comment on your pull request and say exactly what to fix. Fix it in the same 
 - **Brand-new GitHub account?** A person on the hamsite team takes a quick look first, then the Confirm link carries on. Nothing for you to do.
 - **"Too many updates" or "too many new sites"?** To keep things fair there's a limit on updates to one site per hour and per day, and on new sites per day. The comment says when to comment `/recheck`. Bundle changes into fewer pull requests ([publishing from your own repository](#publish-from-your-own-repository) can run once a day rather than on every push).
 - **No email address on QRZ.com?** Add one there, then comment `/recheck`. If you can't, ask in the pull request.
+- **"Callsign already in use"?** A callsign can only be used by one GitHub account. Moved to a new account? Email abuse@hamsite.dev.
+- **Giving your site to someone else?** Email abuse@hamsite.dev or [open an issue](https://github.com/hamsite-dev/hamsite/issues/new): a maintainer moves it. `owner` can't be changed in a pull request.
 - **Name taken?** Pick another and rename your folder. Only a site's owner can change it. Taken names are listed at [hamsite.dev/sites](https://hamsite.dev/sites).
 - **Forms, password fields or redirects** on your site mean a person has a quick look before it goes live.
 
