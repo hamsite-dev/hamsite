@@ -50,6 +50,82 @@ Changes to your own site go live by themselves once the checks pass. You don't n
 | Size | 5 MB a file, 25 MB and 1,000 files a site |
 | Sites | Up to 10 each. Every new site is confirmed, even if you've done it before. |
 
+## Automate it
+
+Once your site exists, updates can come straight from your own build: a pull request that only changes your own folder merges by itself, with nothing to confirm. (Creating a site still needs you once: the Confirm link and the emailed code.)
+
+You need [git](https://git-scm.com), the [GitHub CLI](https://cli.github.com) (`gh auth login` once) and `rsync`.
+
+**One time:** fork and clone this repository. `gh` names your fork `origin` and this repository `upstream`.
+
+```sh
+gh repo fork hamsite-dev/hamsite --clone
+cd hamsite
+```
+
+**Each update:** copy your built site into your folder and open a pull request. Set `SITE` to your site's name and `BUILD` to the folder your build writes to.
+
+```sh
+SITE=my-project
+BUILD=../my-project/dist
+
+git fetch upstream
+git switch -C "update-$SITE" upstream/main
+rsync -a --delete --exclude hamsite.json "$BUILD"/ "sites/$SITE"/
+git add "sites/$SITE"
+git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
+git commit -m "$SITE: update"
+git push --force -u origin "update-$SITE"
+gh pr create --repo hamsite-dev/hamsite --head "$(gh api user --jq .login):update-$SITE" \
+  --title "$SITE: update" --body "Automated update." \
+  || echo "A pull request for this branch is already open: it now has these changes."
+```
+
+`--delete` removes files you've removed from your build; `hamsite.json` is always kept. Only the allowed file types above are accepted, so leave anything else out of your build folder.
+
+<details>
+<summary>From GitHub Actions, on every push to your project</summary>
+
+Create a classic token at [github.com/settings/tokens](https://github.com/settings/tokens) with only the `public_repo` scope, and add it to your project's repository as an Actions secret called `HAMSITE_TOKEN`. The token's account must be your site's `owner`. Then add `.github/workflows/hamsite.yml` to your project:
+
+```yaml
+name: Publish to hamsite.dev
+on:
+  push:
+    branches: [main]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.HAMSITE_TOKEN }}
+      SITE: my-project   # your site's name
+      BUILD: dist        # the folder your build writes to
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm run build   # your own build steps
+
+      - name: Open a pull request on hamsite.dev
+        run: |
+          gh auth setup-git
+          ME=$(gh api user --jq .login)
+          git config --global user.name "$ME"
+          git config --global user.email "$(gh api user --jq .id)+$ME@users.noreply.github.com"
+          gh repo fork hamsite-dev/hamsite --clone --default-branch-only
+          cd hamsite
+          git fetch upstream
+          git switch -C "update-$SITE" upstream/main
+          rsync -a --delete --exclude hamsite.json "../$BUILD"/ "sites/$SITE"/
+          git add "sites/$SITE"
+          git diff --cached --quiet && { echo "Nothing changed."; exit 0; }
+          git commit -m "$SITE: update"
+          git push --force origin "update-$SITE"
+          gh pr create --repo hamsite-dev/hamsite --head "$ME:update-$SITE" \
+            --title "$SITE: update" --body "Automated update from ${{ github.repository }}." \
+            || echo "Pull request already open: it now has these changes."
+```
+</details>
+
 ## If something isn't right
 
 We comment on your pull request and say exactly what to fix. Fix it in the same pull request and the checks run again by themselves (or comment `/recheck`).
